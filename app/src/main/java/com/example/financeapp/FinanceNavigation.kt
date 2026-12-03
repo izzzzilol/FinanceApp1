@@ -43,6 +43,7 @@ import com.example.financeapp.ui.history.HistoryScreen
 import com.example.financeapp.ui.history.HistoryViewModel
 import androidx.compose.foundation.layout.safeDrawing
 
+private const val ASYNC_ROUTE = "async"
 private const val TRANSACTIONS_ROUTE = "transactions"
 private const val EDITOR_ROUTE = "editor"
 private const val SETTINGS_ROUTE = "settings"
@@ -56,6 +57,8 @@ internal fun FinanceNavigation() {
     val repository = remember {
         RoomTransactionRepository(context.applicationContext)
     }
+    val transactionViewModel: TransactionViewModel = viewModel()
+    val asyncViewModel: AsyncTransactionsViewModel = viewModel()
 
     var showBalance by rememberSaveable {
         mutableStateOf(true)
@@ -63,8 +66,19 @@ internal fun FinanceNavigation() {
 
     NavHost(
         navController = navController,
-        startDestination = TRANSACTIONS_ROUTE,
+        startDestination = ASYNC_ROUTE,
     ) {
+        composable(ASYNC_ROUTE) {
+            AsyncTransactionsScreen(
+                viewModel = asyncViewModel,
+                onOpenLegacy = {
+                    navController.navigate(TRANSACTIONS_ROUTE) {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+
         composable(TRANSACTIONS_ROUTE) {
             val historyViewModel: HistoryViewModel = viewModel(
                 factory = remember(repository) {
@@ -96,6 +110,12 @@ internal fun FinanceNavigation() {
                     object : ViewModelProvider.Factory {
                         @Suppress("UNCHECKED_CAST")
                         override fun <T : ViewModel> create(modelClass: Class<T>): T = HistoryViewModel(repository) as T
+                    }
+                },
+                onOpenAsync = {
+                    navController.navigate(ASYNC_ROUTE) {
+                        launchSingleTop = true
+                        popUpTo(ASYNC_ROUTE)
                     }
                 },
             )
