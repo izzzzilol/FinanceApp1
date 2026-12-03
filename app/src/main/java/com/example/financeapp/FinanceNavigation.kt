@@ -109,13 +109,7 @@ internal fun FinanceNavigation() {
                 factory = remember(repository) {
                     object : ViewModelProvider.Factory {
                         @Suppress("UNCHECKED_CAST")
-                        override fun <T : ViewModel> create(modelClass: Class<T>): T = HistoryViewModel(repository) as T
-                    }
-                },
-                onOpenAsync = {
-                    navController.navigate(ASYNC_ROUTE) {
-                        launchSingleTop = true
-                        popUpTo(ASYNC_ROUTE)
+                        override fun <T : ViewModel> create(modelClass: Class<T>): T = EditorViewModel(repository) as T
                     }
                 },
             )
