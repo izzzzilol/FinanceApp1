@@ -1,3 +1,4 @@
+
 package com.example.financeapp
 
 import android.content.Context
@@ -5,11 +6,15 @@ import android.database.sqlite.SQLiteException
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.example.financeapp.domain.TransactionType as DomainTransactionType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.Executors
 
 private const val DATABASE_LOG_TAG = "TransactionDatabase"
 
 internal class TransactionRepository(context: Context) {
+
     private val database = TransactionDatabase.create(context)
     private val dao = database.transactionDao()
     private val executor = Executors.newSingleThreadExecutor()
@@ -18,31 +23,55 @@ internal class TransactionRepository(context: Context) {
     fun load(onResult: (List<Transaction>?) -> Unit) {
         executor.execute {
             val transactions = try {
-                dao.readAll().map(TransactionEntity::toTransaction)
+                runBlocking {
+                    dao.observeAll().first().map { entity ->
+                        Transaction(
+                            amount = entity.amount.toInt(),
+                            type = when (entity.type) {
+                                DomainTransactionType.INCOME ->
+                                    TransactionType.INCOME
+
+                                DomainTransactionType.EXPENSE ->
+                                    TransactionType.EXPENSE
+                            },
+                            description = entity.description,
+                        )
+                    }
+                }
             } catch (error: SQLiteException) {
                 Log.e(DATABASE_LOG_TAG, "Could not load transactions", error)
                 null
-            } catch (error: IllegalStateException) {
-                Log.e(DATABASE_LOG_TAG, "Could not load transactions", error)
-                null
             }
-            mainHandler.post { onResult(transactions) }
+
+            mainHandler.post {
+                onResult(transactions)
+            }
         }
     }
 
     fun save(transaction: Transaction, onResult: (Boolean) -> Unit) {
         executor.execute {
-            var saved = try {
-                dao.insert(TransactionEntity.fromTransaction(transaction))
+            val saved = try {
+                runBlocking {
+                    dao.insert(
+                        TransactionEntity(
+                            amount = transaction.amount.toLong(),
+                            type = DomainTransactionType.valueOf(
+                                transaction.type.name,
+                            ),
+                            description = transaction.description,
+                        ),
+                    )
+                }
                 true
             } catch (error: SQLiteException) {
                 Log.e(DATABASE_LOG_TAG, "Could not save transactions", error)
                 false
-            } catch (error: IllegalStateException) {
-                Log.e(DATABASE_LOG_TAG, "Could not save transactions", error)
-                false
             }
-            mainHandler.post { onResult(saved) }
+
+            mainHandler.post {
+                onResult(saved)
+            }
         }
     }
 

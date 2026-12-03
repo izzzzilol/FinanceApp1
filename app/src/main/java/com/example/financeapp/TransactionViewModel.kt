@@ -64,7 +64,11 @@ internal class TransactionViewModel(application: Application) :
             amount <= 0 -> MainUiEvent.InvalidTransaction
 
             else -> MainUiEvent.AddTransaction(
-                Transaction(amount = amount, type = uiState.type, description = description),
+                Transaction(
+                    amount = amount,
+                    type = uiState.type,
+                    description = description,
+                ),
             )
         }
         onEvent(event)
